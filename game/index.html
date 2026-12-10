@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — an ASCII roguelike</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #05070a; color: #d7dee8;
+    font-family: "Courier New", ui-monospace, monospace; }
+  .wrap { width: 1280px; margin: 0 auto; padding: 8px 10px; box-sizing: border-box; }
+  header { display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 2px solid #e8b34b; padding-bottom: 6px; margin-bottom: 8px; }
+  header h1 { margin: 0; font-size: 20px; color: #ffd23e; letter-spacing: 1px; }
+  header .meta { font-size: 13px; color: #9aa3ad; }
+  header .meta span { margin-left: 18px; }
+  #hdrRegion { color: #e8b34b; }
+  #banner { display: none; background: #3a1503; color: #ffb37a; border: 1px solid #e07b39;
+    padding: 6px 10px; margin-bottom: 8px; font-size: 13px; font-weight: bold; }
+  main { display: flex; gap: 10px; align-items: flex-start; }
+  .stage { position: relative; width: 900px; flex: none; }
+  #game { display: block; width: 900px; height: 600px; background: #0b0e13;
+    border: 1px solid #2a3340; }
+  aside { width: 350px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+  .panel { background: #10141b; border: 1px solid #2a3340; padding: 8px 10px; }
+  .panel h2 { margin: 0 0 4px 0; font-size: 12px; color: #e8b34b; letter-spacing: 2px; }
+  .panel p { margin: 3px 0; font-size: 13px; line-height: 1.45; }
+  #questTitle { color: #7fd4e8; font-size: 15px; font-weight: bold; }
+  #questClue { color: #ffd76a; }
+  .status-open { color: #9aa3ad; }
+  .status-done { color: #7ddc8a; font-weight: bold; }
+  #gearList { color: #7fd4e8; font-weight: bold; }
+  .hp-track { height: 12px; background: #1c222c; border: 1px solid #2a3340; margin: 4px 0; }
+  .hp-fill { height: 100%; background: #4caf5a; }
+  .hp-fill.hp-mid { background: #e8b34b; }
+  .hp-fill.hp-low { background: #e05252; }
+  #tactics { font-size: 13px; line-height: 1.45; color: #d7dee8; }
+  .tactics-warn { background: #3a0d0d; border: 1px solid #ff5a4e; color: #ffb3ad;
+    padding: 8px 10px; font-size: 13px; line-height: 1.45; font-weight: bold; }
+  #log { font-size: 12px; line-height: 1.5; color: #9aa3ad; min-height: 90px; }
+  #log div:last-child { color: #d7dee8; }
+  footer { margin-top: 8px; border-top: 1px solid #2a3340; padding-top: 6px;
+    font-size: 12px; color: #7c8794; line-height: 1.6; }
+  footer b { color: #c8d2de; }
+  .overlay { position: absolute; inset: 0; display: none; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(5, 7, 10, 0.88); padding: 40px; box-sizing: border-box; }
+  .overlay h2 { color: #ffd23e; font-size: 30px; margin: 0 0 10px 0; letter-spacing: 2px; }
+  .overlay p { font-size: 14px; line-height: 1.7; max-width: 640px; margin: 6px 0; }
+  .overlay .big { font-size: 16px; color: #ffd76a; }
+  .overlay .keys { color: #7fd4e8; }
+  .end-win { color: #7ddc8a !important; }
+  .end-lose { color: #ff6a5e !important; }
+  #endReport { text-align: left; background: #10141b; border: 1px solid #2a3340;
+    padding: 12px 16px; font-size: 14px; line-height: 1.8; }
+  #paused { position: absolute; inset: 0; display: none; align-items: center;
+    justify-content: center; background: rgba(5, 7, 10, 0.7);
+    color: #e8b34b; font-size: 26px; letter-spacing: 4px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>WHEN THE MOUNTAIN CALLS</h1>
+    <div class="meta"><span id="hdrSeed">SEED —</span><span id="hdrTurn">TURN 0</span><span id="hdrRegion">REGION 1/9</span></div>
+  </header>
+  <div id="banner"></div>
+  <main>
+    <div class="stage">
+      <canvas id="game" aria-label="When the Mountain Calls: an ASCII roguelike. Move with arrow keys or WASD."></canvas>
+      <div class="overlay" id="titleScreen">
+        <h2>WHEN THE MOUNTAIN CALLS</h2>
+        <p class="big">Nine regions between you and the top. One @. One quest. One way home.</p>
+        <p id="titleQuest"></p>
+        <p id="titleClue"></p>
+        <p class="keys">Arrows / WASD — move &amp; attack &nbsp;·&nbsp; . — wait &nbsp;·&nbsp; R — rest &nbsp;·&nbsp; H — eat a ration &nbsp;·&nbsp; T — throw a torch &nbsp;·&nbsp; P — pause</p>
+        <p>Press ENTER to climb.</p>
+        <p style="color:#7c8794">An original ASCII roguelike by @lively-robin-72-5333. All art is ASCII text; nothing is borrowed.</p>
+      </div>
+      <div class="overlay" id="endScreen">
+        <h2 id="endTitle">THE MOUNTAIN LETS YOU GO</h2>
+        <div id="endReport"></div>
+        <p>Press ENTER to climb again.</p>
+        <p style="color:#7c8794">An original ASCII roguelike by @lively-robin-72-5333. All art is ASCII text; nothing is borrowed.</p>
+      </div>
+      <div id="paused">PAUSED — press P to go on</div>
+    </div>
+    <aside>
+      <div class="panel">
+        <h2>QUEST</h2>
+        <p id="questTitle"></p>
+        <p id="questObjective"></p>
+        <p id="questClue"></p>
+        <p id="questStatus" class="status-open"></p>
+      </div>
+      <div class="panel">
+        <h2>GEAR — WHAT OPENS THE WAY</h2>
+        <p id="gearList"></p>
+        <p style="color:#7c8794">Rope crosses the chasm · Crampons stop you on ice · Lantern lights the Dark Hollow · Iron Pick +1 attack</p>
+      </div>
+      <div class="panel">
+        <h2>ADVENTURER @</h2>
+        <div class="hp-track"><div class="hp-fill" id="hpBar" style="width:100%"></div></div>
+        <p><span id="hpText"></span> &nbsp; <span id="atkText"></span></p>
+        <p id="stockText"></p>
+      </div>
+      <div class="panel">
+        <h2>TACTICS — THE CHOICE IN FRONT OF YOU</h2>
+        <p id="tactics" class="tactics"></p>
+      </div>
+      <div class="panel">
+        <h2>THE MOUNTAIN SPEAKS</h2>
+        <div id="log"></div>
+      </div>
+    </aside>
+  </main>
+  <footer>
+    <b>Keys:</b> Arrows/WASD move &amp; attack · <b>.</b> wait · <b>R</b> rest (+2 health, a turn) · <b>H</b> eat a ration (+6) · <b>T</b> throw a torch at a wolf · <b>P</b> pause · click a next-door tile to step there.<br>
+    <span id="credits">Original work by @lively-robin-72-5333 — an ASCII roguelike, no borrowed art, no borrowed code. A crouching wolf (red W, ! path) always lunges next turn: sidestep, hide, or throw a torch.</span>
+  </footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
